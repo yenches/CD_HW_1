@@ -1,0 +1,86 @@
+% !TeX program = xelatex
+% Сборка: xelatex DZ1.tex (дважды). Папка figures лежит рядом с файлом.
+% Можно также поместить исходник в корень репозитория CD_HW_1.
+\documentclass[14pt]{extarticle}
+\usepackage[a4paper,left=3cm,right=1.5cm,top=2cm,bottom=2.5cm]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\IfFontExistsTF{Liberation Mono}{\setmonofont[Scale=0.83]{Liberation Mono}}{\setmonofont[Scale=0.83]{Latin Modern Mono}}
+\IfFileExists{russianb.ldf}{\usepackage[russian]{babel}}{\usepackage{babel}\babelprovide[import,main]{russian}}
+\usepackage{graphicx,indentfirst,titlesec}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={Домашнее задание № 1. JFrog Artifactory},pdfauthor={Яненко В. Д.}}
+\linespread{1.28} % межстрочный шаг около 1,5 кегля
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\titleformat{\section}{\normalfont\bfseries\large}{\thesection.}{.5em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\newcommand{\shot}[3]{%
+  \par\smallskip\begingroup\centering
+  \IfFileExists{figures/#1.png}{\def\img{figures/#1.png}}{\def\img{base/task#1-#2/result.png}}%
+  \includegraphics[width=\linewidth,height=#3,keepaspectratio]{\img}\par
+  \endgroup}
+\begin{document}
+\noindent{\large\bfseries\href{https://github.com/yenches/CD_HW_1}{\underline{ДЗ 1}.\ JFrog Artifactory}}\hfill НИУ ВШЭ\par
+\noindent Инструменты промышленной разработки\hfill Модуль 2\par
+\noindent Яненко В.~Д.\par
+\smallskip\hrule
+\section{Запуск стенда}
+\shot{01}{run}{3cm}
+\section{Проверка готовности}
+\shot{02}{health}{14cm}
+
+\newpage
+\section{Вход в Artifactory}
+\shot{03}{login}{10cm}
+\section{Создание локального репозитория}
+\shot{04}{repo-ui}{9cm}
+
+\newpage
+\section{Получение списка репозиториев через API}
+\shot{05}{repo-api}{6.2cm}
+\section{Подготовка архива приложения}
+\shot{06}{build-app}{2.2cm}
+\section{Публикация первой версии}
+\shot{07}{upload}{8cm}
+
+\newpage
+\section{Проверка артефакта в интерфейсе}
+\shot{08}{ui-artifact}{8.5cm}
+\section{Скачивание архива}
+\shot{09}{download}{3.5cm}
+\section{Проверка целостности}
+\shot{10}{verify}{7.8cm}
+
+\newpage
+\section{Публикация версии 1.0.1}
+\shot{11}{new-version}{5.1cm}
+\section{Получение метаданных файла}
+\shot{12}{file-info}{7cm}
+\section{Извлечение SHA-256 в Bash}
+\begingroup\linespread{1.05}\small
+\footnotesize\begin{verbatim}
+curl -s -u admin:$PASSWORD \
+  http://localhost:8081/artifactory/api/storage/myapp-local/\
+myapp/1.0.0/myapp-1.0.0.tar.gz \
+  | grep "402dbe680d4f803a0f9ad3f8ad910416858b510579f6ff8a7246aaac41a8ca34" \
+  | cut -d'"' -f4 | sort -u
+\end{verbatim}
+\endgroup
+\shot{13}{pipe}{3cm}
+
+\newpage
+\section{Проверка суммы при загрузке}
+\shot{14}{checksum}{7.8cm}
+\section{Поиск артефактов с помощью AQL}
+\begingroup\linespread{1.05}\small
+\begin{verbatim}
+items.find({
+  "repo": "myapp-local",
+  "path": {"$match": "myapp/1.0.0*"}
+})
+\end{verbatim}
+\endgroup
+\shot{15}{aql}{10.6cm}
+\end{document}
