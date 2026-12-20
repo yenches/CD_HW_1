@@ -1,0 +1,147 @@
+% !TeX program = xelatex
+% Сборка: xelatex DZ2.tex (дважды). Папка pro лежит рядом с файлом.
+% Можно также поместить исходник в корень репозитория CD_HW_1.
+\documentclass[14pt]{extarticle}
+\usepackage[a4paper,left=3cm,right=1.5cm,top=2cm,bottom=2.5cm]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Liberation Serif}}
+\IfFontExistsTF{Liberation Mono}{\setmonofont[Scale=0.95]{Liberation Mono}}{\setmonofont[Scale=0.95]{Consolas}}
+\IfFileExists{russianb.ldf}{\usepackage[russian]{babel}}{\usepackage{babel}\babelprovide[import,main]{russian}}
+\usepackage{graphicx,indentfirst,titlesec}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={Домашнее задание № 2. JFrog Artifactory},pdfauthor={Яненко В. Д.}}
+\linespread{1.28} % межстрочный шаг около 1,5 кегля
+\setlength{\parindent}{1.25cm}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\titleformat{\section}{\normalfont\bfseries\large}{\thesection.}{.5em}{}
+\titlespacing*{\section}{0pt}{11pt}{4pt}
+\newcommand{\shot}[3]{%
+  \par\smallskip\begingroup\centering
+  \def\img{pro/pro#1-#2/result.png}%
+  \includegraphics[width=\linewidth,height=#3,keepaspectratio]{\img}\par
+  \endgroup}
+\begin{document}
+\noindent{\large\bfseries\href{https://github.com/yenches/CD_HW_1}{\underline{ДЗ 2}.\ JFrog Artifactory}}\hfill НИУ ВШЭ\par
+\noindent Инструменты промышленной разработки\hfill Модуль 2\par
+\noindent Яненко В.~Д.\par
+\smallskip\hrule
+\section{Удаление старых версий}
+\begingroup\linespread{1.0}\fontsize{10.5}{12}\selectfont\begin{verbatim}
+#!/usr/bin/env bash
+# cleanup.sh — оставляет 2 последние версии myapp, остальные удаляет
+set -euo pipefail
+
+PASSWORD="OK32:vadik"   # ВПИШИТЕ пароль
+REPO="myapp-local"
+ART_URL="http://localhost:8081/artifactory"
+KEEP=2
+
+versions=$(curl -fsS -u "admin:$PASSWORD" "$ART_URL/api/storage/$REPO/myapp/" \
+  | grep -o '"uri" : "/[^"]*"' \
+  | sed 's#"uri" : "/##; s#"##' \
+  | sort -V)
+
+total=$(echo "$versions" | wc -l | tr -d ' ')
+echo "Найдено версий: $total, оставляем последние $KEEP"
+
+to_delete=$(echo "$versions" | head -n "$((total - KEEP))")
+
+for v in $to_delete; do
+  # ВПИШИТЕ HTTP-метод удаления:
+  curl -fsS -u "admin:$PASSWORD" -X DELETE -o /dev/null "$ART_URL/$REPO/myapp/$v/"
+  echo "Удалено: $v"
+done
+\end{verbatim}
+\endgroup
+\shot{01}{cleanup}{8cm}
+\newpage
+\section{Публикация приложения}
+\shot{02}{publish}{14cm}
+\newpage
+\section{Развёртывание последней версии}
+\begingroup\linespread{1.0}\fontsize{10.5}{12}\selectfont\begin{verbatim}
+#!/usr/bin/env bash
+# deploy.sh — находит последнюю версию myapp и распаковывает в deploy/
+set -euo pipefail
+
+PASSWORD="OK32:vadik"   # ВПИШИТЕ пароль
+REPO="myapp-local"
+ART_URL="http://localhost:8081/artifactory"
+
+versions=$(curl -fsS -u "admin:$PASSWORD" "$ART_URL/api/storage/$REPO/myapp/" \
+  | grep -o '"uri" : "/[^"]*"' \
+  | sed 's#"uri" : "/##; s#"##' \
+  | sort -V)
+
+# 1. ВПИШИТЕ: как взять последнюю строку списка:
+latest=$(echo "$versions" | tail -n 1)
+echo "Последняя версия: $latest"
+
+file="myapp-$latest.tar.gz"
+curl -fsS -u "admin:$PASSWORD" -o "/tmp/$file" \
+  "$ART_URL/$REPO/myapp/$latest/$file"
+
+rm -rf deploy && mkdir deploy
+# 2. ВПИШИТЕ команду распаковки /tmp/$file в каталог deploy:
+tar -xzf "/tmp/$file" -C deploy
+
+echo "Развёрнута версия: $(cat deploy/VERSION)"
+\end{verbatim}
+\endgroup
+\shot{03}{deploy}{8cm}
+\newpage
+\section{Права доступа}
+\shot{04}{permissions}{6.9cm}
+CI не дают право на удаление, чтобы при ошибке не потерять старые сборки.
+\section{Хранение пароля}
+\shot{05}{secrets}{8.5cm}
+Для CI выбрал бы переменную окружения, чтобы не хранить пароль в файле.
+\newpage
+\section{Кэширование зависимостей Maven}
+\shot{06}{remote}{8cm}
+\par\smallskip\centerline{\includegraphics[width=\linewidth]{pro/pro06-remote/cache.png}}
+В local файлы загружаем сами. Remote скачивает их из внешнего репозитория и кэширует.
+\newpage
+\section{Виртуальный репозиторий}
+\shot{07}{virtual}{8cm}
+Сначала проверяется local. Если начать с внешнего репозитория, можно скачать чужой пакет с тем же именем.
+\section{Перенос сборки из dev в prod}
+\shot{08}{promotion}{10cm}
+При пересборке могут измениться версии зависимостей.
+\newpage
+\section{Публикация, деплой и проверка версии}
+\begingroup\linespread{1.0}\fontsize{10.5}{12}\selectfont\begin{verbatim}
+#!/usr/bin/env bash
+# pipeline.sh — мини-CI/CD: публикация → деплой → проверка
+# Использование: ./pipeline.sh <версия>
+set -euo pipefail
+
+VERSION="${1:?Использование: ./pipeline.sh <версия>}"
+
+echo "=== Этап 1: публикация $VERSION ==="
+# 1. ВПИШИТЕ вызов скрипта публикации из pro02 с передачей версии:
+(cd ../pro02-publish && ./publish.sh "$VERSION")
+
+echo "=== Этап 2: деплой ==="
+# 2. ВПИШИТЕ вызов скрипта деплоя из pro03:
+(cd ../pro03-deploy && ./deploy.sh)
+
+echo "=== Этап 3: проверка ==="
+ACTUAL=$(cat ../pro03-deploy/deploy/VERSION)
+# 3. ВПИШИТЕ условие: развёрнутая версия должна равняться запрошенной:
+if [[ "$ACTUAL" == "$VERSION" ]]; then
+  echo "OK: в продуктиве версия $ACTUAL"
+else
+  echo "ПРОВАЛ: просили $VERSION, а развернулась $ACTUAL" >&2
+  exit 1
+fi
+\end{verbatim}
+\endgroup
+\shot{09}{pipeline}{8cm}
+
+\newpage
+\section{Публикация через GitHub Actions}
+\shot{10}{ci}{17cm}
+CI запускается автоматически в чистом окружении. На ноутбуке результат зависит от местных настроек и установленных программ.
+\end{document}
